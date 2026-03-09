@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>FishTag - 조과 인증 카드</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    min-height: 100vh; background: #080810;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    font-family: 'Segoe UI', -apple-system, sans-serif;
+    overflow: hidden; position: relative;
+    -webkit-user-select: none; user-select: none;
+    touch-action: none;
+  }
+  .bg-glow {
+    position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(ellipse at 50% 50%, rgba(255,107,0,0.08) 0%, transparent 70%);
+  }
+  .header { text-align: center; margin-bottom: 32px; }
+  .header-sub { color: rgba(255,255,255,0.3); font-size: 12px; letter-spacing: 4px; margin-bottom: 8px; }
+  .header-title { color: #fff; font-size: 28px; font-weight: 900; letter-spacing: -1px; }
+  .header-title span { color: #FFD700; }
+
+  .card-wrapper {
+    width: 320px; height: 460px; position: relative; cursor: pointer;
+    transform-style: preserve-3d;
+    transition: transform 0.5s ease;
+  }
+  .card-wrapper.active { transition: transform 0.05s; }
+
+  .card {
+    position: absolute; inset: 0; border-radius: 24px;
+    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+    border: 1px solid rgba(255,215,0,0.3); overflow: hidden;
+    box-shadow: 0 20px 40px rgba(0,0,0,0.5);
+    transition: box-shadow 0.3s;
+  }
+  .card-wrapper.active .card {
+    box-shadow: 0 30px 60px rgba(0,0,0,0.6), 0 0 40px rgba(255,107,0,0.3), 0 0 80px rgba(255,215,0,0.15);
+  }
+
+  .holo-overlay {
+    position: absolute; inset: 0; border-radius: 24px; pointer-events: none;
+    mix-blend-mode: screen; opacity: 0.4; transition: opacity 0.3s;
+  }
+  .card-wrapper.active .holo-overlay { opacity: 1; }
+
+  .shimmer {
+    position: absolute; inset: 0; pointer-events: none;
+  }
+
+  .badge-rank {
+    position: absolute; top: 16px; right: 16px; z-index: 2;
+    background: linear-gradient(135deg, #FFD700, #FF6B00);
+    border-radius: 8px; padding: 4px 10px;
+    font-size: 10px; font-weight: 900; color: #000; letter-spacing: 2px;
+    box-shadow: 0 0 12px rgba(255,215,0,0.5);
+  }
+  .badge-id {
+    position: absolute; top: 16px; left: 16px; z-index: 2;
+    color: rgba(255,255,255,0.4); font-size: 9px; font-family: monospace;
+  }
+
+  .fish-image-area {
+    position: absolute; top: 36px; left: 0; right: 0; height: 224px;
+    overflow: hidden;
+    background: linear-gradient(180deg, #1a2233 0%, #2a3040 40%, #3a3a3a 100%);
+  }
+  .fish-image-area img {
+    width: 92%; height: auto; max-height: 200px;
+    object-fit: contain;
+    position: absolute; left: 50%; top: 50%;
+    transform: translate(-50%, -50%);
+    filter: saturate(1.15) contrast(1.1) drop-shadow(0 8px 20px rgba(0,0,0,0.6));
+  }
+  .fish-image-area .fade {
+    position: absolute; inset: 0;
+    background: linear-gradient(to bottom, transparent 70%, #1a1a2e 100%);
+  }
+
+  .info-area {
+    position: absolute; bottom: 0; left: 0; right: 0;
+    padding: 20px 20px 24px;
+  }
+  .species-row { margin-bottom: 12px; }
+  .species-label { color: rgba(255,255,255,0.4); font-size: 10px; letter-spacing: 2px; margin-bottom: 2px; }
+  .species-name { color: #fff; font-size: 24px; font-weight: 900; letter-spacing: -1px; }
+  .species-name .size { color: #FFD700; font-size: 14px; margin-left: 8px; font-weight: 600; }
+
+  .stats-row { display: flex; gap: 12px; margin-bottom: 16px; }
+  .stat { flex: 1; }
+  .stat-label { color: rgba(255,255,255,0.3); font-size: 9px; letter-spacing: 1px; margin-bottom: 2px; }
+  .stat-value { color: rgba(255,255,255,0.85); font-size: 10px; font-weight: 600; }
+
+  .location-box {
+    background: rgba(255,255,255,0.06); border-radius: 10px;
+    padding: 8px 12px; margin-bottom: 14px;
+    border: 1px solid rgba(255,255,255,0.08);
+  }
+  .location-box .label { color: rgba(255,255,255,0.3); font-size: 9px; letter-spacing: 1px; margin-bottom: 1px; }
+  .location-box .value { color: rgba(255,255,255,0.7); font-size: 11px; font-weight: 500; }
+
+  .footer-row { display: flex; align-items: center; justify-content: space-between; }
+  .dots { display: flex; gap: 4px; }
+  .dot { height: 8px; border-radius: 4px; }
+  .brand { color: #FFD700; font-size: 10px; font-weight: 700; letter-spacing: 1px; opacity: 0.8; }
+
+  .hint { color: rgba(255,255,255,0.2); font-size: 12px; letter-spacing: 1px; margin-top: 32px; }
+
+  .permission-btn {
+    display: none;
+    background: rgba(255,215,0,0.15); border: 1px solid rgba(255,215,0,0.4);
+    color: #FFD700; border-radius: 12px; padding: 8px 20px;
+    font-size: 12px; cursor: pointer; letter-spacing: 1px; margin-top: 16px;
+  }
+
+  /* 스파클 파티클 */
+  .sparkle {
+    position: absolute; pointer-events: none; border-radius: 50%;
+    animation: sparkleAnim 1.5s ease-out forwards;
+  }
+  @keyframes sparkleAnim {
+    0% { transform: scale(0); opacity: 1; }
+    50% { transform: scale(1); opacity: 0.8; }
+    100% { transform: scale(0.5); opacity: 0; }
+  }
+</style>
+</head>
+<body>
+
+<div class="bg-glow"></div>
+
+<div class="header">
+  <div class="header-sub">FISHTAG CERTIFIED</div>
+  <div class="header-title">조과 인증 <span>카드</span></div>
+</div>
+
+<div class="card-wrapper" id="cardWrapper">
+  <div class="card" id="card">
+    <!-- 홀로그램 오버레이 -->
+    <div class="holo-overlay" id="holoOverlay"></div>
+    <!-- 쉬머 줄무늬 -->
+    <div class="shimmer" id="shimmer"></div>
+
+    <!-- 배지 -->
+    <div class="badge-rank">LEGENDARY</div>
+    <div class="badge-id">#FT-2025-01213</div>
+
+    <!-- 물고기 이미지 -->
+    <div class="fish-image-area">
+      <img id="fishImg" src="" alt="감성돔" crossorigin="anonymous">
+      <div class="fade"></div>
+    </div>
+
+    <!-- 정보 영역 -->
+    <div class="info-area">
+      <div class="species-row">
+        <div class="species-label">SPECIES</div>
+        <div class="species-name">감성돔<span class="size">43cm</span></div>
+      </div>
+      <div class="stats-row">
+        <div class="stat">
+          <div class="stat-label">무게</div>
+          <div class="stat-value">1.8kg</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">일시</div>
+          <div class="stat-value">2025.12.13</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">낚시인</div>
+          <div class="stat-value">@바다낚시꾼</div>
+        </div>
+      </div>
+      <div class="location-box">
+        <div class="label">LOCATION</div>
+        <div class="value">거제 은아호</div>
+      </div>
+      <div class="footer-row">
+        <div class="dots">
+          <div class="dot" style="width:20px;background:#FFD700;box-shadow:0 0 8px rgba(255,215,0,0.5)"></div>
+          <div class="dot" style="width:8px;background:#FF6B00;box-shadow:0 0 8px rgba(255,107,0,0.5)"></div>
+          <div class="dot" style="width:8px;background:#FF0080;box-shadow:0 0 8px rgba(255,0,128,0.5)"></div>
+        </div>
+        <div class="brand">FISHTAG &#10022;</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="hint">&#10022; 기기를 기울이거나 마우스를 올려보세요</div>
+<button class="permission-btn" id="permBtn" onclick="requestPermission()">기울기 센서 활성화 (iOS)</button>
+
+<script>
+const wrapper = document.getElementById('cardWrapper');
+const holoOverlay = document.getElementById('holoOverlay');
+const shimmer = document.getElementById('shimmer');
+const fishImg = document.getElementById('fishImg');
+const permBtn = document.getElementById('permBtn');
+
+let isActive = false;
+let rotX = 0, rotY = 0;
+let glowX = 50, glowY = 50;
+let targetRotX = 0, targetRotY = 0;
+let targetGlowX = 50, targetGlowY = 50;
+
+// 감성돔 이미지 - 로컬 파일 사용
+fishImg.src = '다운로드.jfif';
+
+function updateCard() {
+  // 부드러운 보간
+  rotX += (targetRotX - rotX) * 0.15;
+  rotY += (targetRotY - rotY) * 0.15;
+  glowX += (targetGlowX - glowX) * 0.15;
+  glowY += (targetGlowY - glowY) * 0.15;
+
+  const scale = isActive ? 1.04 : 1;
+  wrapper.style.transform = `perspective(1000px) rotateX(${rotX}deg) rotateY(${rotY}deg) scale(${scale})`;
+
+  holoOverlay.style.background = `radial-gradient(circle at ${glowX}% ${glowY}%,
+    rgba(255,0,128,0.25) 0%, rgba(255,165,0,0.2) 20%,
+    rgba(255,255,0,0.15) 35%, rgba(0,255,128,0.15) 50%,
+    rgba(0,200,255,0.2) 65%, rgba(128,0,255,0.2) 80%, transparent 100%)`;
+
+  shimmer.style.background = `repeating-linear-gradient(${45 + rotY}deg,
+    transparent 0px, transparent 3px,
+    rgba(255,255,255,0.03) 3px, rgba(255,255,255,0.03) 4px)`;
+
+  requestAnimationFrame(updateCard);
+}
+updateCard();
+
+function calcFromPointer(clientX, clientY) {
+  const rect = wrapper.getBoundingClientRect();
+  const x = clientX - rect.left;
+  const y = clientY - rect.top;
+  targetRotX = ((y - rect.height / 2) / (rect.height / 2)) * -15;
+  targetRotY = ((x - rect.width / 2) / (rect.width / 2)) * 15;
+  targetGlowX = (x / rect.width) * 100;
+  targetGlowY = (y / rect.height) * 100;
+}
+
+function activate() {
+  isActive = true;
+  wrapper.classList.add('active');
+}
+function deactivate() {
+  isActive = false;
+  wrapper.classList.remove('active');
+  targetRotX = 0; targetRotY = 0;
+  targetGlowX = 50; targetGlowY = 50;
+}
+
+// 마우스
+wrapper.addEventListener('mouseenter', activate);
+wrapper.addEventListener('mousemove', e => calcFromPointer(e.clientX, e.clientY));
+wrapper.addEventListener('mouseleave', deactivate);
+
+// 터치
+wrapper.addEventListener('touchstart', e => { e.preventDefault(); activate(); }, { passive: false });
+wrapper.addEventListener('touchmove', e => {
+  e.preventDefault();
+  const t = e.touches[0];
+  calcFromPointer(t.clientX, t.clientY);
+}, { passive: false });
+wrapper.addEventListener('touchend', deactivate);
+
+// 기기 기울기 (모바일)
+function handleOrientation(e) {
+  if (e.beta == null || e.gamma == null) return;
+  activate();
+  targetRotX = Math.max(-18, Math.min(18, (e.beta - 45) * 0.4));
+  targetRotY = Math.max(-18, Math.min(18, e.gamma * 0.4));
+  targetGlowX = 50 + targetRotY * 2.5;
+  targetGlowY = 50 + targetRotX * 2.5;
+}
+window.addEventListener('deviceorientation', handleOrientation);
+
+// iOS 권한 요청
+if (typeof DeviceOrientationEvent !== 'undefined' &&
+    typeof DeviceOrientationEvent.requestPermission === 'function') {
+  permBtn.style.display = 'block';
+}
+function requestPermission() {
+  DeviceOrientationEvent.requestPermission()
+    .then(response => {
+      if (response === 'granted') {
+        window.addEventListener('deviceorientation', handleOrientation);
+        permBtn.style.display = 'none';
+      }
+    }).catch(console.error);
+}
+
+// 스파클 이펙트 (터치/클릭 시)
+wrapper.addEventListener('click', e => {
+  const rect = wrapper.getBoundingClientRect();
+  for (let i = 0; i < 6; i++) {
+    const spark = document.createElement('div');
+    spark.className = 'sparkle';
+    const size = Math.random() * 6 + 3;
+    const colors = ['#FFD700', '#FF6B00', '#FF0080', '#00FF80', '#00C8FF'];
+    spark.style.cssText = `
+      width: ${size}px; height: ${size}px;
+      left: ${e.clientX - rect.left + (Math.random()-0.5)*40}px;
+      top: ${e.clientY - rect.top + (Math.random()-0.5)*40}px;
+      background: ${colors[Math.floor(Math.random()*colors.length)]};
+      box-shadow: 0 0 ${size*2}px currentColor;
+    `;
+    wrapper.appendChild(spark);
+    setTimeout(() => spark.remove(), 1500);
+  }
+});
+</script>
+</body>
+</html>
